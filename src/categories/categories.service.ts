@@ -16,6 +16,8 @@ import {
   productTypes,
 } from '../database/schema.js';
 import { readNarrative } from '../analysis/narrative.js';
+import { sanitizeContent } from '../content.js';
+import { publicCategorySql } from './public-category.js';
 import { analyzeCategory, CATEGORY_HISTORY_DAYS, type CategoryItem } from './category-analysis.js';
 import type { CategorySectionDto, UpsertCategoryDto } from './dto.js';
 import type { HistoryPoint } from './price-analysis.js';
@@ -47,8 +49,38 @@ const publicCategory = (c: typeof categories.$inferSelect) => ({
   description: c.description,
   imageUrl: c.imageUrl,
   linkProducts: c.linkProducts,
+  // The sitemap leaves out noindex pages
+  robotsIndex: c.robotsIndex,
   updatedAt: c.updatedAt,
 });
+
+// What only the category's own page (/prices/[slug]) needs; empty = default
+const pageFields = (c: typeof categories.$inferSelect) => ({
+  h1: c.h1,
+  breadcrumb: c.breadcrumb,
+  breadcrumbTrail: c.breadcrumbTrail,
+  content: c.content,
+  faqs: c.faqs,
+  topLinks: c.topLinks,
+  robotsFollow: c.robotsFollow,
+});
+
+// The category slug a redirect address points to (/prices/<slug>), or null
+function targetSlug(target: string): string | null {
+  let path: string;
+  try {
+    path = new URL(target, 'http://site.invalid').pathname;
+  } catch {
+    return null;
+  }
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // keep it encoded
+  }
+  const match = /^\/prices\/([^/]+)\/*$/.exec(path);
+  return match ? match[1] : null;
+}
 
 // Totals over a price list; a product listed in two sections counts once
 function priceStats(sections: PublicSection[]) {
@@ -86,7 +118,7 @@ export class CategoriesService {
     return this.db
       .select()
       .from(categories)
-      .where(and(eq(categories.isActive, true), eq(categories.showOnHome, true)))
+      .where(and(publicCategorySql(), eq(categories.showOnHome, true)))
       .orderBy(...ordered);
   }
 
@@ -114,6 +146,7 @@ export class CategoriesService {
   async create(dto: UpsertCategoryDto) {
     const sections = await this.cleanSections(dto.sections);
     await this.checkFilterKeys(dto.filterKeys);
+    await this.checkRedirect(dto);
     try {
       const row = await this.db.transaction(async (tx) => {
         const [created] = await tx.insert(categories).values(this.values(dto)).returning();
@@ -135,6 +168,7 @@ export class CategoriesService {
   async update(id: number, dto: UpsertCategoryDto) {
     const sections = await this.cleanSections(dto.sections);
     await this.checkFilterKeys(dto.filterKeys);
+    await this.checkRedirect(dto);
     try {
       const row = await this.db.transaction(async (tx) => {
         const [updated] = await tx
@@ -277,7 +311,7 @@ export class CategoriesService {
     const list = await this.db
       .select()
       .from(categories)
-      .where(eq(categories.isActive, true))
+      .where(publicCategorySql())
       .orderBy(...ordered);
     const context = await this.publicContext();
     return Promise.all(
@@ -301,7 +335,7 @@ export class CategoriesService {
     const [category] = await this.db
       .select()
       .from(categories)
-      .where(and(eq(categories.slug, slug), eq(categories.isActive, true)))
+      .where(and(eq(categories.slug, slug), publicCategorySql()))
       .limit(1);
     if (!category) throw new NotFoundException('دسته پیدا نشد');
 
@@ -311,7 +345,7 @@ export class CategoriesService {
       this.db
         .select({ name: categories.name, slug: categories.slug })
         .from(categories)
-        .where(and(eq(categories.isActive, true), sql`${categories.id} <> ${category.id}`))
+        .where(and(publicCategorySql(), sql`${categories.id} <> ${category.id}`))
         .orderBy(...ordered),
     ]);
     const sections = await this.publicSections(category.id, context, filterKeys);
@@ -320,7 +354,7 @@ export class CategoriesService {
       readNarrative(this.db, 'category', category.id),
     ]);
     return {
-      category: publicCategory(category),
+      category: { ...publicCategory(category), ...pageFields(category) },
       // Chosen filters in order; null = the site picks them from the columns
       filters: category.filterKeys ? filterColumns(filterKeys, context.attributes) : null,
       sections,
@@ -328,8 +362,20 @@ export class CategoriesService {
       analysis,
       // Automatic analysis text with {{placeholders}} (src/analysis/); null = none
       narrative: analysis ? narrative : null,
+      // The other price lists; the page shows category.topLinks instead when set
       related,
     };
+  }
+
+  // Where /prices/[slug] redirects (301), for the site's proxy; any category,
+  // active or not, since the usual case is retiring an old address
+  async redirectFor(slug: string) {
+    const [row] = await this.db
+      .select({ to: categories.redirectUrl })
+      .from(categories)
+      .where(eq(categories.slug, slug))
+      .limit(1);
+    return { to: row?.to ?? null };
   }
 
   // What the analysis engine (src/analysis/) writes from; null = no such active category
@@ -337,7 +383,7 @@ export class CategoriesService {
     const [category] = await this.db
       .select()
       .from(categories)
-      .where(and(eq(categories.id, id), eq(categories.isActive, true)))
+      .where(and(eq(categories.id, id), publicCategorySql()))
       .limit(1);
     if (!category) return null;
     const sections = await this.publicSections(category.id, await this.publicContext());
@@ -463,8 +509,41 @@ export class CategoriesService {
     );
   }
 
+  // A redirect may not point to the category itself or to a category that
+  // redirects too (a loop or a chain of redirects)
+  private async checkRedirect(dto: UpsertCategoryDto) {
+    const slug = dto.redirectUrl ? targetSlug(dto.redirectUrl) : null;
+    if (!slug) return;
+    if (slug === dto.slug) {
+      throw new BadRequestException('دسته نمی‌تواند به آدرس صفحه خودش ریدایرکت شود');
+    }
+    const [target] = await this.db
+      .select({ name: categories.name, to: categories.redirectUrl })
+      .from(categories)
+      .where(eq(categories.slug, slug))
+      .limit(1);
+    if (target?.to) {
+      throw new BadRequestException(
+        `دسته «${target.name}» خودش ریدایرکت شده است؛ مستقیم به مقصد نهایی (${target.to}) ریدایرکت کنید`,
+      );
+    }
+  }
+
   private values(dto: UpsertCategoryDto) {
+    const redirectUrl = dto.redirectUrl || null;
     return {
+      h1: dto.h1,
+      breadcrumb: dto.breadcrumb,
+      breadcrumbTrail: dto.breadcrumbTrail
+        ? dto.breadcrumbTrail.map(({ label, href }) => ({ label, href }))
+        : null,
+      content: dto.content.trim() ? sanitizeContent(dto.content) : '',
+      // Plain objects with only the known keys
+      faqs: dto.faqs.map(({ q, a }) => ({ q, a })),
+      topLinks: dto.topLinks ? dto.topLinks.map(({ label, href }) => ({ label, href })) : null,
+      robotsIndex: dto.robotsIndex,
+      robotsFollow: dto.robotsFollow,
+      redirectUrl,
       name: dto.name,
       slug: dto.slug,
       description: dto.description,

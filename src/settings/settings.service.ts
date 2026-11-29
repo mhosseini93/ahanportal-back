@@ -3,6 +3,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import { sanitizeContent } from '../content.js';
 import { DatabaseService } from '../database/database.service.js';
 import { categories, settings } from '../database/schema.js';
+import { publicCategorySql } from '../categories/public-category.js';
 import { cleanMenu, type MenuItem } from './header-menu.js';
 import type {
   FooterSettingsDto,
@@ -100,7 +101,7 @@ export class SettingsService {
     const lists = await this.database.db
       .select({ name: categories.name, slug: categories.slug })
       .from(categories)
-      .where(eq(categories.isActive, true))
+      .where(publicCategorySql())
       .orderBy(asc(categories.position), asc(categories.id));
     const link = (
       label: string,

@@ -36,6 +36,12 @@ export class CategoriesController {
   priceList(@Param('slug') slug: string) {
     return this.categories.publicPriceList(slug);
   }
+
+  // Public: where /prices/[slug] redirects ({ to: null } = nowhere); the site's proxy asks
+  @Get('redirects/:slug')
+  redirect(@Param('slug') slug: string) {
+    return this.categories.redirectFor(slug);
+  }
 }
 
 @Controller('admin/categories')

@@ -1,0 +1,1 @@
+ALTER TABLE "categories" ADD COLUMN "breadcrumb_trail" jsonb;

@@ -14,6 +14,7 @@ import { effectiveAttributes, type TypeInfo } from './price-lists.js';
 import { freshness, hasPageSql, indexableSql, listedSql } from './freshness.js';
 import { analyzePrice, PEER_VARYING_KEYS } from './price-analysis.js';
 import { sectionTypeIds } from './price-sections.js';
+import { publicCategorySql } from './public-category.js';
 
 const HISTORY_DAYS = 365;
 const SIMILAR_COUNT = 6;
@@ -315,7 +316,7 @@ export class ProductsService {
       .select({ section: categorySections, name: categories.name, slug: categories.slug })
       .from(categorySections)
       .innerJoin(categories, eq(categories.id, categorySections.categoryId))
-      .where(eq(categories.isActive, true))
+      .where(publicCategorySql())
       .orderBy(asc(categories.position), asc(categories.id), asc(categorySections.position));
 
     const result = new Map<string, { name: string; slug: string }>();

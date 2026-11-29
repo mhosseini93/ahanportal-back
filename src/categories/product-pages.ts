@@ -3,6 +3,7 @@ import type { Database } from '../database/database.service.js';
 import { categories, categorySections, products, productTypes } from '../database/schema.js';
 import { PAGE_DAYS, pricedWithin } from './freshness.js';
 import { sectionMatch, sectionTypeIds } from './price-sections.js';
+import { publicCategorySql } from './public-category.js';
 
 // Product pages are created once: a product without a page gets one (its
 // page_created_at is set) when it is shown on at least one active price list
@@ -17,7 +18,7 @@ export async function createProductPages(db: Database): Promise<number> {
       .select({ section: categorySections })
       .from(categorySections)
       .innerJoin(categories, eq(categories.id, categorySections.categoryId))
-      .where(and(eq(categories.isActive, true), eq(categories.linkProducts, true))),
+      .where(and(publicCategorySql(), eq(categories.linkProducts, true))),
   ]);
 
   let created = 0;

@@ -42,9 +42,29 @@ export const categories = pgTable('categories', {
   // (the attributes shown as columns or splits)
   filterKeys: jsonb('filter_keys').$type<string[] | null>(),
   isActive: boolean('is_active').notNull().default(true),
+  // The price list page (/prices/[slug]); empty = the site's default text
+  h1: text('h1').notNull().default(''),
+  // The page's own (last) breadcrumb item
+  breadcrumb: text('breadcrumb').notNull().default(''),
+  // Breadcrumb items before it (site paths); null = صفحه اصلی › قیمت روز آهن
+  breadcrumbTrail: jsonb('breadcrumb_trail').$type<CategoryLink[] | null>(),
+  // Rich text at the bottom of the page (sanitized HTML)
+  content: text('content').notNull().default(''),
+  // Questions added to the ones the site builds from the prices
+  faqs: jsonb('faqs').$type<CategoryFaq[]>().notNull().default([]),
+  // Links above the table; null = the other price lists (automatic)
+  topLinks: jsonb('top_links').$type<CategoryLink[] | null>(),
+  robotsIndex: boolean('robots_index').notNull().default(true),
+  robotsFollow: boolean('robots_follow').notNull().default(true),
+  // Set = /prices/[slug] answers a 301 to this address and the category is left
+  // out of every public list (publicCategorySql)
+  redirectUrl: text('redirect_url'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export type CategoryFaq = { q: string; a: string };
+export type CategoryLink = { label: string; href: string };
 
 // ---------------------------------------------------------------------------
 // Product catalog (structure imported from the old ahanonline database; prices
