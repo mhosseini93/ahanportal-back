@@ -54,6 +54,12 @@ export class AnalysisController {
     return this.analysis.list();
   }
 
+  // Which writer writes the texts (template or OpenAI), its model, problem and daily use
+  @Get('writer')
+  writer() {
+    return this.analysis.writerStatus();
+  }
+
   // Every placeholder a text may use, with its label (declared before ':type/:id')
   @Get('placeholders')
   placeholders() {

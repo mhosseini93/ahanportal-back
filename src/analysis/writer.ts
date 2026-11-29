@@ -2,12 +2,14 @@ import type { AnalysisTarget } from '../database/schema.js';
 import type { CategoryFacts, ProductFacts } from './facts.js';
 
 // Writes a page's analysis text from its facts, using only the available
-// {{placeholders}} (never a number). The template writer below is built in; a
-// model-backed writer (phase 3) implements the same interface.
+// {{placeholders}} (never a number). The template writer below is built in and
+// is the fallback; the OpenAI writer (openai-writer.ts) implements the same interface.
 
-export type WriterInput =
+// retry = the writer's previous attempt was rejected by the guard (said in the prompt)
+export type WriterInput = (
   | { type: 'product'; facts: ProductFacts; available: Set<string>; previous: string[] }
-  | { type: 'category'; facts: CategoryFacts; available: Set<string>; previous: string[] };
+  | { type: 'category'; facts: CategoryFacts; available: Set<string>; previous: string[] }
+) & { retry?: { reason: string; paragraphs: string[] } };
 
 export type WriterOutput = {
   paragraphs: string[];
