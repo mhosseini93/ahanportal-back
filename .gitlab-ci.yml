@@ -5,3 +5,7 @@ include:
     file: "cloud-01.runner.yml"
 variables:
   DOCKERFILE_PATH: "Dockerfile"
+  # The template names the image after the GitLab group ($CI_PROJECT_NAMESPACE),
+  # but the registry has no "ahanportal" project; push into the existing "site"
+  # project instead: registry.ahanoffline.ir/site/ahanportal-backend
+  TAG: "$CLOUD_REGISTRY/site/ahanportal-backend"
