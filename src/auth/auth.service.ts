@@ -1,36 +1,40 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { verifyPassword } from './password.js';
 
 export type AdminTokenPayload = { sub: string; role: 'admin' };
 
 @Injectable()
 export class AuthService {
+  private readonly expectedUser: string;
+  private readonly expectedPassword: string;
+
   constructor(
-    private readonly config: ConfigService,
+    config: ConfigService,
     private readonly jwt: JwtService,
-  ) {}
+  ) {
+    this.expectedUser = config.getOrThrow<string>('ADMIN_USERNAME');
+    // Plain-text password from the environment (ADMIN_PASSWORD)
+    this.expectedPassword = config.getOrThrow<string>('ADMIN_PASSWORD');
+    if (!this.expectedPassword) throw new Error('ADMIN_PASSWORD must not be empty');
+  }
 
   async login(username: string, password: string) {
-    const expectedUser = this.config.getOrThrow<string>('ADMIN_USERNAME');
-    const passwordHash = this.config.getOrThrow<string>('ADMIN_PASSWORD_HASH');
-
-    // Always verify the password so timing doesn't reveal whether the username matched
-    const userOk = safeEqual(username, expectedUser);
-    const passwordOk = await verifyPassword(password, passwordHash);
+    // Check both so timing doesn't reveal whether the username matched
+    const userOk = safeEqual(username, this.expectedUser);
+    const passwordOk = safeEqual(password, this.expectedPassword);
     if (!userOk || !passwordOk) {
       throw new UnauthorizedException('نام کاربری یا رمز عبور اشتباه است');
     }
 
-    const payload: AdminTokenPayload = { sub: expectedUser, role: 'admin' };
+    const payload: AdminTokenPayload = { sub: this.expectedUser, role: 'admin' };
     return { accessToken: await this.jwt.signAsync(payload) };
   }
 }
 
+// Constant-time comparison; hashing first hides length differences too
 function safeEqual(a: string, b: string) {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(a), digest(b));
 }

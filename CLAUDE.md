@@ -11,7 +11,7 @@
 - NestJS 12 (ESM؛ importهای نسبی با پسوند `.js`). همه مسیرها پیشوند `/api` دارند (`app.setGlobalPrefix('api')` در `src/main.ts`).
 - پورت `4010` (از `PORT`)؛ ۴۰۰۰ مال پروژه خودروست. اجرا: `npm run start:dev`. سلامت: `GET /api/health`.
 - فرانت‌اند فقط از سمت سرور (Next.js روی پورت ۳۰۱۰) این API را صدا می‌زند.
-- تنظیمات با `@nestjs/config` از `.env` خوانده می‌شود؛ هر متغیر جدید را به `.env.example` هم اضافه کن. تنظیمات اپ (prefix، CORS، ValidationPipe با `whitelist` و `forbidNonWhitelisted`) در `src/setup.ts` است.
+- تنظیمات با `@nestjs/config` از `.env` خوانده می‌شود؛ هر متغیر جدید را به `.env.example` هم اضافه کن. تنظیمات اپ (prefix، CORS، ValidationPipe با `whitelist` و `forbidNonWhitelisted`) در `src/setup.ts` است. **CORS به‌طور پیش‌فرض خاموش است** و فقط وقتی `FRONTEND_URL` (لیست originها با کاما) مقدار داشته باشد روشن می‌شود؛ پیش‌فرض دیگری برایش نگذار.
 - ورودی‌ها با DTO و `class-validator` اعتبارسنجی شوند؛ پیام‌های خطا فارسی باشند چون مستقیم در پنل نمایش داده می‌شوند. هلپرهای مشترک (`trim`، `SLUG_PATTERN`، `sanitizeContent`) در `src/content.ts` هستند.
 - الگوها از پروژه خودرو (`C:\Users\m.hosseini\Desktop\car-backend`) گرفته شده‌اند؛ برای قابلیت جدید اول ببین آنجا نمونه‌اش هست یا نه.
 
@@ -24,7 +24,7 @@
 - ستون‌های `jsonb` ترتیب کلیدهای آبجکت را حفظ نمی‌کنند؛ مقایسه یا خروجی را به ترتیب کلید وابسته نکن.
 
 ## ماژول‌ها
-- `src/auth/` — ورود ادمین (`POST /api/auth/login`، ۵ تلاش در دقیقه) و `AdminGuard`. کاربر ادمین از `.env`: `ADMIN_USERNAME` و `ADMIN_PASSWORD_HASH` (هش scrypt؛ ساخت با `npm run admin:hash -- "<رمز>"`). توکن JWT با `JWT_SECRET`، اعتبار ۸ ساعت. در `.env` لوکال فعلاً `admin` / `123456` است؛ قبل از استقرار عوض شود.
+- `src/auth/` — ورود ادمین (`POST /api/auth/login`، ۵ تلاش در دقیقه) و `AdminGuard`. کاربر ادمین از `.env`: `ADMIN_USERNAME` و `ADMIN_PASSWORD` (رمز ساده بدون هش؛ خالی بودنش جلوی بالا آمدن سرور را می‌گیرد؛ مقایسه زمان‌ثابت در `auth.service.ts`). توکن JWT با `JWT_SECRET`، اعتبار ۸ ساعت. در `.env` لوکال فعلاً `admin` / `123456` است؛ قبل از استقرار عوض شود.
 - هر endpoint مدیریتی باید `@UseGuards(AdminGuard)` داشته باشد. مسیرهای مدیریتی زیر `/api/admin/...` هستند.
 - `src/settings/` — جدول `settings` (key/value JSON): `GET/PUT /api/settings/footer` (ستون‌های لینک فوتر، حداکثر ۳ ستون × ۱۲ لینک) و `GET/PUT /api/settings/home-seo` (عنوان + HTML متن سئوی صفحه اصلی که با `sanitize-html` پاک‌سازی می‌شود). تا وقتی ذخیره نشده‌اند مقادیر پیش‌فرض برمی‌گردند. PUT فقط ادمین.
 - `src/categories/` — جدول `categories` (نام، نامک یکتا، توضیح کوتاه، تصویر، ترتیب، `show_on_home`، `link_products`، `is_active`). `link_products` (پیش‌فرض true) می‌گوید نام محصولات لیست قیمت این دسته به صفحه محصول لینک شود یا نه و در پاسخ‌های عمومی لیست قیمت به‌صورت `linkProducts` می‌آید. `filter_keys` (jsonb، nullable) کلید ویژگی‌هایی است که فیلترهای صفحه لیست قیمت سایت روی آن‌هاست، به ترتیب؛ null = خودکار (ویژگی‌های ستون‌ها و تفکیک). `GET /api/categories/price-lists/:slug` آن را به‌صورت `filters` (عنوان و واحد از جدول `attributes`، یا null) برمی‌گرداند و مقدار این ویژگی‌ها هم در `values` هر ردیف می‌آید. عمومی: `GET /api/categories/home` (فعال + نمایش در صفحه اصلی، به ترتیب `position`). مدیریتی: `GET/POST /api/admin/categories` و `GET/PUT/DELETE /api/admin/categories/:id`. داده اولیه در مایگریشن `0001_categories_seed`.

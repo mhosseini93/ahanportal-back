@@ -6,12 +6,12 @@ export function configureApp(app: INestApplication) {
   const config = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
-  app.enableCors({
-    origin: config
-      .get<string>('FRONTEND_URL', 'http://localhost:3010')
-      .split(',')
-      .map((origin) => origin.trim()),
-  });
+  // CORS is off unless FRONTEND_URL lists the browser origins allowed to call the API
+  const corsOrigins = (config.get<string>('FRONTEND_URL') ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (corsOrigins.length > 0) app.enableCors({ origin: corsOrigins });
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

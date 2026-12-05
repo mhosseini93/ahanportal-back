@@ -18,7 +18,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 # Read at startup by the migrator (process.cwd()/drizzle)
 COPY --from=build /app/drizzle ./drizzle
-# One-off tools: npm run admin:hash, import:ahanonline, slugs:rebuild
+# One-off tools: npm run import:ahanonline, slugs:rebuild
 COPY --from=build /app/scripts ./scripts
 RUN mkdir -p uploads && chown node:node uploads
 USER node
