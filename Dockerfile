@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Ahanportal API (NestJS). Migrations in drizzle/ run on startup; uploaded files
 # live in /app/uploads (mount a volume there). All settings come from environment
 # variables (see docker-compose.yml next to the frontend and backend folders).
